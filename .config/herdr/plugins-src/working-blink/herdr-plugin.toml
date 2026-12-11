@@ -1,0 +1,10 @@
+id = "marcwoozie.working-blink"
+name = "Working Blink"
+version = "0.1.0"
+min_herdr_version = "0.9.5"
+description = "エージェント行の状態アイコン（$icon トークン）を出し、working の間は点滅させる"
+platforms = ["macos", "linux"]
+
+# サーバー起動時に常駐ループを立ち上げる（サーバーが止まればループも抜ける）
+[[startup]]
+command = ["python3", "blink.py"]

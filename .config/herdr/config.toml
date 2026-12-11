@@ -382,12 +382,26 @@ agent_panel_sort = "priority"
 # AI の状態（入力待ち / 作業中 / 完了 / 待機）を色だけでなく記号で区別する
 status_indicators = "symbols"
 
-# サイドバーのエージェント行に状態テキストを出す（例: ◆ blocked  space/tab）
+# 1行目は標準の state_icon / state_text ではなく $status（例: ○ idle）を使う。working の間は記号が点滅する
+# 2行目以降は space 名・タブ名・エージェント名・ターミナルタイトルで、先頭に Nerd Font のアイコンが付く
+# どれも plugins-src/working-blink プラグインが報告する。止まっていると出ない
+# 同じ行に複数のトークンを並べると間に区切り「 · 」が入るので、1行1トークンにしている
+# 色は catppuccin mocha: blocked=red, working=yellow, done/idle=green, unknown=overlay
 [ui.sidebar.agents]
 row_gap = 0
 rows = [
-  ["state_icon", { token = "state_text", bold = true }, "workspace", "tab"],
-  [{ token = "agent", dim = true }, { token = "terminal_title_stripped", dim = true }],
+  [
+    { token = "$status", bold = true, fg = "#6c7086", rules = [
+      { contains = "blocked", fg = "#f38ba8" },
+      { contains = "working", fg = "#f9e2af" },
+      { contains = "done", fg = "#a6e3a1" },
+      { contains = "idle", fg = "#a6e3a1" },
+    ] },
+  ],
+  ["$space"],
+  ["$tab"],
+  [{ token = "$agent", dim = true }],
+  [{ token = "$title", dim = true }],
 ]
 
 # space 欄: 1行目に状態と space 名、2行目にブランチ（薄く）と未 push / 未 pull のコミット数

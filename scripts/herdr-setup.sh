@@ -18,13 +18,15 @@ Usage: scripts/herdr-setup.sh [options]
   4. エージェント検出ルールのローカル上書きを生成
        herdr 配布の最新ルール + <repo>/.config/herdr/agent-detection/<agent>.extra.toml
        herdr 側のルール更新を取り込むには、このスクリプトを再実行する
-  5. 起動中の herdr サーバーに設定と検出ルールをリロード
+  5. <repo>/.config/herdr/plugins-src/ 以下のプラグインをリンク（herdr plugin link）
+  6. 起動中の herdr サーバーに設定と検出ルールをリロード
 
 Options:
   --dry-run               実行せずコマンドだけ表示
   --skip-install          herdr 自体のインストールを行わない
   --skip-integrations     エージェント連携のインストールを行わない
   --skip-detection        検出ルールの上書きを生成しない
+  --skip-plugins          プラグインをリンクしない
   --skip-reload           起動中の herdr をリロードしない
   -h, --help              このヘルプ
 EOF
@@ -34,6 +36,7 @@ dry_run=0
 skip_install=0
 skip_integrations=0
 skip_detection=0
+skip_plugins=0
 skip_reload=0
 
 while [ "${1:-}" != "" ]; do
@@ -43,6 +46,7 @@ while [ "${1:-}" != "" ]; do
     --skip-install) skip_install=1 ;;
     --skip-integrations) skip_integrations=1 ;;
     --skip-detection) skip_detection=1 ;;
+    --skip-plugins) skip_plugins=1 ;;
     --skip-reload) skip_reload=1 ;;
     *) die "unknown arg: $1 (use --help)" ;;
   esac
@@ -83,6 +87,8 @@ DETECTION_SRC_DIR="$ROOT/.config/herdr/agent-detection"
 DETECTION_DEST_DIR="${HOME:?}/.config/herdr/agent-detection"
 # herdr が herdr.dev から取得して置く検出ルールのキャッシュ
 DETECTION_REMOTE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/herdr/agent-detection/remote"
+
+PLUGINS_SRC_DIR="$ROOT/.config/herdr/plugins-src"
 
 # 連携をインストールする対象（herdr integration install の TARGET 名 = 各 CLI のコマンド名）
 INTEGRATIONS=(claude codex)
@@ -175,6 +181,23 @@ install_detection_overrides() {
   done
 }
 
+link_plugins() {
+  if ! command -v herdr >/dev/null 2>&1; then
+    warn "herdr not found; skipping plugins"
+    return 0
+  fi
+
+  local manifest dir
+  for manifest in "$PLUGINS_SRC_DIR"/*/herdr-plugin.toml; do
+    [ -f "$manifest" ] || continue
+    dir="$(dirname "$manifest")"
+    # link は登録し直すだけなので何度実行してもよい
+    # startup フックは次の herdr サーバー起動時から走る
+    run herdr plugin link "$dir" >/dev/null
+    log "linked plugin: $dir"
+  done
+}
+
 reload_herdr_if_running() {
   if [ "$skip_reload" -eq 1 ] || ! command -v herdr >/dev/null 2>&1; then
     return 0
@@ -207,6 +230,9 @@ main() {
   fi
   if [ "$skip_detection" -eq 0 ]; then
     install_detection_overrides
+  fi
+  if [ "$skip_plugins" -eq 0 ]; then
+    link_plugins
   fi
   reload_herdr_if_running
 }
