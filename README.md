@@ -8,6 +8,7 @@ cd ~/workspace/dotfiles
 
 bash scripts/fish-setup.sh   # fish（シェル）
 bash scripts/tmux-setup.sh   # tmux
+bash scripts/herdr-setup.sh  # herdr
 bash scripts/nvim-setup.sh   # Neovim
 ```
 
@@ -110,6 +111,35 @@ bash scripts/tmux-setup.sh --skip-reload
 ```
 
 セットアップ後、tmux 内で `prefix + I` を押して TPM でプラグインをインストールする。
+
+## herdr
+
+herdr 設定は `.config/herdr/config.toml`。
+
+### Setup
+
+```sh
+bash scripts/herdr-setup.sh
+```
+
+以下を順に行う。
+
+1. herdr を Homebrew でインストール（未インストール時のみ）
+2. `~/.config/herdr/config.toml` を `.config/herdr/config.toml` へシンボリックリンク
+3. AI エージェント連携（`claude` / `codex` のうちコマンドがあるもの）を `herdr integration install` で入れる
+4. 起動中の herdr サーバーに設定をリロード
+
+連携のフック（`~/.claude/hooks/` や `~/.codex/` 配下）は herdr が生成・上書きするため、リポジトリには含めない。
+herdr を更新したら再実行すると、フックも最新版になる。
+
+Options:
+
+```sh
+bash scripts/herdr-setup.sh --dry-run             # 実行せずコマンドだけ表示
+bash scripts/herdr-setup.sh --skip-install        # herdr のインストールをしない
+bash scripts/herdr-setup.sh --skip-integrations   # エージェント連携を入れない
+bash scripts/herdr-setup.sh --skip-reload         # 起動中の herdr をリロードしない
+```
 
 ## Neovim
 
