@@ -19,6 +19,7 @@ Usage: scripts/herdr-setup.sh [options]
        herdr 配布の最新ルール + <repo>/.config/herdr/agent-detection/<agent>.extra.toml
        herdr 側のルール更新を取り込むには、このスクリプトを再実行する
   5. <repo>/.config/herdr/plugins-src/ 以下のプラグインをリンク（herdr plugin link）
+       herdr が起動中なら、start アクションを持つプラグインをその場で起動する
   6. 起動中の herdr サーバーに設定と検出ルールをリロード
 
 Options:
@@ -198,6 +199,23 @@ link_plugins() {
   done
 }
 
+# startup フックはサーバー起動時にしか走らないため、起動中のサーバーには start アクションで立ち上げる
+start_plugins_if_running() {
+  herdr_server_running || return 0
+
+  local manifest id
+  for manifest in "$PLUGINS_SRC_DIR"/*/herdr-plugin.toml; do
+    [ -f "$manifest" ] || continue
+    grep -q '^id = "start"$' "$manifest" || continue
+    id="$(sed -n 's/^id = "\(.*\)"$/\1/p' "$manifest" | head -1)"
+    if run herdr plugin action invoke "$id.start" >/dev/null; then
+      log "started plugin: $id"
+    else
+      warn "failed to start plugin: $id (you can run: herdr plugin action invoke $id.start)"
+    fi
+  done
+}
+
 reload_herdr_if_running() {
   if [ "$skip_reload" -eq 1 ] || ! command -v herdr >/dev/null 2>&1; then
     return 0
@@ -235,6 +253,9 @@ main() {
     link_plugins
   fi
   reload_herdr_if_running
+  if [ "$skip_plugins" -eq 0 ]; then
+    start_plugins_if_running
+  fi
 }
 
 main

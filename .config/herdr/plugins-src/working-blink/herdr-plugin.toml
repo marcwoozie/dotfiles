@@ -8,3 +8,11 @@ platforms = ["macos", "linux"]
 # サーバー起動時に常駐ループを立ち上げる（サーバーが止まればループも抜ける）
 [[startup]]
 command = ["python3", "blink.py"]
+
+# サーバーを再起動せずに常駐ループを立ち上げる（herdr plugin action invoke marcwoozie.working-blink.start）
+# 既に動いていれば blink.py がロックを取れずにすぐ抜ける
+[[actions]]
+id = "start"
+title = "Start working blink"
+contexts = ["workspace"]
+command = ["python3", "blink.py"]
