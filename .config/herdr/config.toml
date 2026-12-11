@@ -386,7 +386,7 @@ status_indicators = "symbols"
 # 2行目以降は space 名・タブ名・エージェント名・ターミナルタイトルで、先頭に Nerd Font のアイコンが付く
 # どれも plugins-src/working-blink プラグインが報告する。止まっていると出ない
 # 同じ行に複数のトークンを並べると間に区切り「 · 」が入るので、1行1トークンにしている
-# 色は catppuccin mocha: blocked=red, working=yellow, done/idle=green, unknown=overlay
+# 色は catppuccin mocha: blocked=red, working=yellow, done=sky, idle=green, unknown=overlay
 [ui.sidebar.agents]
 row_gap = 0
 rows = [
@@ -394,7 +394,7 @@ rows = [
     { token = "$status", bold = true, fg = "#6c7086", rules = [
       { contains = "blocked", fg = "#f38ba8" },
       { contains = "working", fg = "#f9e2af" },
-      { contains = "done", fg = "#a6e3a1" },
+      { contains = "done", fg = "#89dceb" },
       { contains = "idle", fg = "#a6e3a1" },
     ] },
   ],
