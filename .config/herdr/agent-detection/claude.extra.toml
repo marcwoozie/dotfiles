@@ -1,0 +1,22 @@
+# herdr の Claude 検出ルールに足す独自ルール
+# scripts/herdr-setup.sh が herdr 配布の最新ルールの末尾にこれを連結し、
+# ~/.config/herdr/agent-detection/claude.toml（ローカル上書き）として書き出す
+
+# ターンが終わってもバックグラウンドのシェルが動いている間は working にする
+# Claude Code は実行中のシェル数をフッターに「⏵⏵ auto mode on · 1 shell」のように出し続ける
+# 優先度は idle 判定の live_prompt_box（950）より上、承認待ちを潰さないよう not で除外する
+[[rules]]
+id = "background_shell_working"
+state = "working"
+priority = 966
+region = "bottom_non_empty_lines(3)"
+visible_working = true
+line_regex = ['(?:^\s*|·\s*)[1-9]\d*\s+shells?\s*(?:·|$)']
+not = [
+  { contains = ["do you want to proceed?"] },
+  { contains = ["esc to cancel"] },
+  { contains = ["waiting for permission"] },
+  { contains = ["do you want to allow this connection?"] },
+  { contains = ["tab to amend"] },
+  { contains = ["ctrl+e to explain"] },
+]

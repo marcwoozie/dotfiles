@@ -15,12 +15,16 @@ Usage: scripts/herdr-setup.sh [options]
   2. ~/.config/herdr/config.toml を <repo>/.config/herdr/config.toml へシンボリックリンク
   3. AI エージェント連携をインストール（herdr integration install）
        claude, codex のうちコマンドがあるもの
-  4. 起動中の herdr サーバーに設定をリロード
+  4. エージェント検出ルールのローカル上書きを生成
+       herdr 配布の最新ルール + <repo>/.config/herdr/agent-detection/<agent>.extra.toml
+       herdr 側のルール更新を取り込むには、このスクリプトを再実行する
+  5. 起動中の herdr サーバーに設定と検出ルールをリロード
 
 Options:
   --dry-run               実行せずコマンドだけ表示
   --skip-install          herdr 自体のインストールを行わない
   --skip-integrations     エージェント連携のインストールを行わない
+  --skip-detection        検出ルールの上書きを生成しない
   --skip-reload           起動中の herdr をリロードしない
   -h, --help              このヘルプ
 EOF
@@ -29,6 +33,7 @@ EOF
 dry_run=0
 skip_install=0
 skip_integrations=0
+skip_detection=0
 skip_reload=0
 
 while [ "${1:-}" != "" ]; do
@@ -37,6 +42,7 @@ while [ "${1:-}" != "" ]; do
     --dry-run) dry_run=1 ;;
     --skip-install) skip_install=1 ;;
     --skip-integrations) skip_integrations=1 ;;
+    --skip-detection) skip_detection=1 ;;
     --skip-reload) skip_reload=1 ;;
     *) die "unknown arg: $1 (use --help)" ;;
   esac
@@ -72,6 +78,11 @@ repo_root() {
 ROOT="$(repo_root)"
 SRC="$ROOT/.config/herdr/config.toml"
 DEST="${HOME:?}/.config/herdr/config.toml"
+
+DETECTION_SRC_DIR="$ROOT/.config/herdr/agent-detection"
+DETECTION_DEST_DIR="${HOME:?}/.config/herdr/agent-detection"
+# herdr が herdr.dev から取得して置く検出ルールのキャッシュ
+DETECTION_REMOTE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/herdr/agent-detection/remote"
 
 # 連携をインストールする対象（herdr integration install の TARGET 名 = 各 CLI のコマンド名）
 INTEGRATIONS=(claude codex)
@@ -128,19 +139,61 @@ install_integrations() {
   done
 }
 
+# 起動中の herdr サーバーがあるか（status は停止中でも exit 0 なので出力で判定）
+# pipefail 下で grep -q にパイプすると herdr 側が SIGPIPE で失敗しうるため、出力を一度変数に受ける
+herdr_server_running() {
+  command -v herdr >/dev/null 2>&1 || return 1
+  local status
+  status="$(herdr status server 2>/dev/null || true)"
+  printf '%s\n' "$status" | grep -q '^status: running'
+}
+
+install_detection_overrides() {
+  local extra agent base dest
+  for extra in "$DETECTION_SRC_DIR"/*.extra.toml; do
+    [ -f "$extra" ] || continue
+    agent="$(basename "$extra" .extra.toml)"
+    base="$DETECTION_REMOTE_DIR/$agent.toml"
+    dest="$DETECTION_DEST_DIR/$agent.toml"
+
+    # 上書きは herdr 側の更新より常に優先されるため、毎回最新のルールを土台に作り直す
+    if herdr_server_running; then
+      run herdr server update-agent-manifests >/dev/null || warn "failed to update agent manifests"
+    fi
+    if [ ! -f "$base" ]; then
+      warn "missing base manifest: $base (start herdr once, then rerun); skipping $agent"
+      continue
+    fi
+
+    run mkdir -p "$DETECTION_DEST_DIR"
+    if [ "$dry_run" -eq 1 ]; then
+      log "+ cat $base $extra > $dest"
+    else
+      { cat "$base"; printf '\n'; cat "$extra"; } >"$dest"
+    fi
+    log "generated: $dest ($base + $extra)"
+  done
+}
+
 reload_herdr_if_running() {
   if [ "$skip_reload" -eq 1 ] || ! command -v herdr >/dev/null 2>&1; then
     return 0
   fi
-  # サーバーが起動していなければ何もしない（status は停止中でも exit 0 なので出力で判定）
-  if ! herdr status server 2>/dev/null | grep -q '^status: running'; then
-    return 0
-  fi
+  # サーバーが起動していなければ何もしない
+  herdr_server_running || return 0
 
   if run herdr server reload-config >/dev/null; then
     log "reloaded: herdr server config"
   else
     warn "failed to reload herdr config (you can run: herdr server reload-config)"
+  fi
+
+  if [ "$skip_detection" -eq 0 ]; then
+    if run herdr server reload-agent-manifests >/dev/null; then
+      log "reloaded: herdr agent detection manifests"
+    else
+      warn "failed to reload agent manifests (you can run: herdr server reload-agent-manifests)"
+    fi
   fi
 }
 
@@ -151,6 +204,9 @@ main() {
   link_config
   if [ "$skip_integrations" -eq 0 ]; then
     install_integrations
+  fi
+  if [ "$skip_detection" -eq 0 ]; then
+    install_detection_overrides
   fi
   reload_herdr_if_running
 }
